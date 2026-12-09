@@ -1,0 +1,76 @@
+name: ROS 2 Jazzy CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test workspace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Validate task branch and PR task ID
+        if: github.event_name == 'pull_request'
+        env:
+          TASK_BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [[ ! "$TASK_BRANCH" =~ ^T[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "Branch must follow T<id>-kisa-aciklama, for example T03-gazebo-world."
+            exit 1
+          fi
+          if [[ ! "$PR_TITLE" =~ T[0-9]+ || ! "$PR_BODY" =~ T[0-9]+ ]]; then
+            echo "Add the task ID (for example T03) to both the PR title and description."
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build ROS 2 Jazzy CI image
+        id: build_image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          tags: distributed-ros2:ci
+          load: true
+          cache-from: type=gha,scope=ros2-jazzy-ci
+          cache-to: type=gha,mode=max,scope=ros2-jazzy-ci
+
+      - name: Build ROS workspace
+        run: >-
+          docker run --rm
+          --volume "${{ github.workspace }}:/ros2_ws"
+          --workdir /ros2_ws
+          distributed-ros2:ci
+          colcon build --symlink-install --event-handlers console_direct+
+
+      - name: Run colcon tests
+        run: >-
+          docker run --rm
+          --volume "${{ github.workspace }}:/ros2_ws"
+          --workdir /ros2_ws
+          distributed-ros2:ci
+          colcon test --event-handlers console_direct+ --return-code-on-test-failure
+
+      - name: Report test results
+        if: always() && steps.build_image.outcome == 'success'
+        run: >-
+          docker run --rm
+          --volume "${{ github.workspace }}:/ros2_ws"
+          --workdir /ros2_ws
+          distributed-ros2:ci
+          colcon test-result --verbose

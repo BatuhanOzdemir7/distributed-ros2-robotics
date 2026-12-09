@@ -1,51 +1,80 @@
 # Distributed ROS 2 Robotics with Timing and Fault Resilience
 
-ROS 2 Jazzy monorepo for a six-person team. This initial T01 scaffold defines package ownership and build boundaries; application logic and interface fields are added in later tasks.
+A six-person ROS 2 Jazzy project for measuring timing behavior and testing fault resilience in distributed mobile robotics. The shared development image provides Gazebo Harmonic, Nav2, SLAM/localization, Fast DDS and Cyclone DDS, tracing, and network emulation tools.
 
-## Packages
+## System overview
 
-| Package | Build type | Owner | Scope |
-| --- | --- | --- | --- |
-| robot_interfaces | ament_cmake | Shared | ROS message definitions; fields are added in T02 |
-| robot_sim | ament_cmake | K2 | Gazebo Harmonic world, robot model, and bridge configuration |
-| robot_perception | ament_python | K2 | Perception node |
-| robot_localization | ament_cmake | K3 | SLAM, localization, and clock configuration |
-| robot_nav | ament_python | K4 | Nav2 and waypoint experiments |
-| robot_safety | ament_python | K6 | Safety supervisor, watchdog, and fault experiments |
-| robot_bringup | ament_cmake | K1 | Centralized and distributed launch entry points |
-| robot_metrics | ament_python | K1 | Latency, resource, and tracing helpers |
+Simulation and perception feed localization and navigation. Safety supervision monitors the system and supports fault injection. Bringup combines nodes into centralized or distributed launches; metrics tools measure latency, resource use, and tracing events. robot_interfaces is the shared message contract.
 
-## Build
+## Host setup
 
-Use a ROS 2 Jazzy installation with colcon available:
+The host needs Git, Docker, and Docker Compose. ROS 2 is installed in the project image; a host ROS installation is not required. Install Git with your OS package manager if it is missing.
 
-    ./scripts/build.sh
+### Windows: WSL 2 and NVIDIA GPU
+
+1. Install WSL 2 with an Ubuntu 24.04 distribution and update it from PowerShell:
+
+       wsl --install -d Ubuntu-24.04
+       wsl --update
+
+2. In Ubuntu, install Git if needed: sudo apt update && sudo apt install -y git.
+3. Install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/), enable its WSL 2 backend, and turn on [WSL integration](https://docs.docker.com/desktop/features/wsl/) for that Ubuntu distribution.
+4. For NVIDIA acceleration, use a current Windows NVIDIA driver that supports WSL GPU passthrough. Verify nvidia-smi in the WSL shell. Docker Desktop GPU support requires the WSL 2 backend and a supported host driver; see the official [GPU setup guide](https://docs.docker.com/desktop/features/gpu).
+5. Clone the repository inside the WSL Linux filesystem, for example under ~/projects. Avoid /mnt/c for source checkouts to keep bind mounts responsive; see Docker's [WSL filesystem guidance](https://docs.docker.com/desktop/features/wsl/best-practices).
+
+### Native Linux
+
+1. Install Docker Engine and the Compose plugin using the instructions for your distribution: [Docker Engine](https://docs.docker.com/engine/install/) and [Docker Compose](https://docs.docker.com/compose/install/linux/).
+2. For NVIDIA acceleration, install the host driver and configure Docker with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). The base compose service works without NVIDIA and uses software rendering.
+3. Install Git if needed using the distribution package manager, then clone the repository and open a terminal in its root directory.
+
+## Build and enter the workspace
+
+Clone the team repository, enter its root, then create a local environment file:
+
+    git clone <repository-url>
+    cd distributed-ros2-robotics
+    cp .env.example .env
+
+Start the development shell:
+
+    docker compose --env-file .env -f docker/docker-compose.yml run --build --rm ros2_dev
+
+The shell opens at /ros2_ws. The compose service bind-mounts src, scripts, docs, and experiments. Colcon build, install, and log output is stored in Docker named volumes.
+
+On an NVIDIA machine, add the GPU override:
+
+    docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.gpu.yml run --build --rm ros2_dev
+
+On WSLg, add docker/docker-compose.wslg.yml only if /mnt/wslg exists. The main compose mounts the X11 socket and sets DISPLAY and QT_X11_NO_MITSHM.
+
+Inside the container, build and test:
+
+    colcon build --symlink-install --event-handlers console_direct+
     source install/setup.bash
-
-To run the Python package smoke tests:
-
-    colcon test
+    colcon test --event-handlers console_direct+ --return-code-on-test-failure
     colcon test-result --verbose
 
-## Docker
+## Fast DDS and Cyclone DDS
 
-.env.example holds the shared ROS defaults. The commands below pass it to Compose with --env-file; copy it to .env and change that argument to .env for per-machine overrides.
+Start the development shell with the desired RMW implementation. The inline value overrides RMW_IMPLEMENTATION from .env for that Compose run:
 
-    docker compose --env-file .env.example -f docker/docker-compose.yml up --build
+    RMW_IMPLEMENTATION=rmw_fastrtps_cpp docker compose --env-file .env -f docker/docker-compose.yml run --build --rm ros2_dev
+    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp docker compose --env-file .env -f docker/docker-compose.yml run --build --rm ros2_dev
 
-The checkout's src, scripts, docs, and experiments folders are mounted under /ros2_ws. Build, install, and log use Docker named volumes. The entrypoint sources ROS 2 Jazzy and the workspace install overlay when it exists. The base service defaults to Mesa software rendering.
+ROS_DOMAIN_ID and ROS_AUTOMATIC_DISCOVERY_RANGE are also read from .env. Defaults are 0 and SUBNET.
 
-For NVIDIA hardware, add the GPU override:
+## Team roles and package map
 
-    docker compose --env-file .env.example -f docker/docker-compose.yml -f docker/docker-compose.gpu.yml up --build
+| Owner | Package or area | Responsibility |
+| --- | --- | --- |
+| K1 | robot_bringup, robot_metrics | Launch integration, latency/resource metrics, tracing helpers |
+| K2 | robot_sim, robot_perception | Gazebo simulation, bridge, perception |
+| K3 | robot_localization | SLAM, localization, chrony configuration |
+| K4 | robot_nav | Nav2, waypoint missions, executor experiments |
+| K5 | docker/dds/ and middleware integration | Fast DDS/Cyclone DDS profiles and distributed discovery |
+| K6 | robot_safety | Safety supervisor, watchdog, fault injection, Foxglove layout |
+| Shared | robot_interfaces | Message contract agreed by the full team |
 
-On a WSLg distro with /mnt/wslg present, add the WSLg override:
-
-    docker compose --env-file .env.example -f docker/docker-compose.yml -f docker/docker-compose.wslg.yml up --build
-
-The NVIDIA override requests all NVIDIA devices and selects hardware rendering. Set RMW_IMPLEMENTATION=rmw_cyclonedds_cpp in .env.example to use Cyclone DDS; Fast DDS is the default.
-
-docker/docker-compose.distributed.template.yml is a T12 planning template for Robot/Safety, Localization, and Nav2 roles. Its bridge subnet is local to one Docker host and needs a separate cross-host DDS/network design for physical machines.
-
-Large experiment outputs, including bag and CSV files, are excluded from Git.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch, review, meeting, and rosbag rules. The T12 distributed Compose template is for planning: a Docker bridge is local to one host and does not connect physical machines.
 
