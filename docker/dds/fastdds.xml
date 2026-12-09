@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <!-- K5: Add Fast DDS discovery, transport, and QoS profiles here. -->
+</profiles>

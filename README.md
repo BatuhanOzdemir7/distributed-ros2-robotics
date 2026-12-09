@@ -27,5 +27,14 @@ To run the Python package smoke tests:
     colcon test
     colcon test-result --verbose
 
-docker/ and experiments/results/ are placeholders. Large experiment outputs, including bag and CSV files, are excluded from Git.
+## Docker
+
+Build the team image from the repository root, then mount the checkout as the workspace:
+
+    docker build -f docker/Dockerfile -t distributed-ros2-robotics:jazzy-base .
+    docker run --rm -it -v "$PWD:/ros2_ws" distributed-ros2-robotics:jazzy-base
+
+The entrypoint sources ROS 2 Jazzy and the workspace install overlay when it exists. Pass -e RMW_IMPLEMENTATION=rmw_cyclonedds_cpp to select Cyclone DDS; the default is Fast DDS.
+
+Large experiment outputs, including bag and CSV files, are excluded from Git.
 
