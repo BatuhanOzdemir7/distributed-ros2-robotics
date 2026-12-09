@@ -1,0 +1,11 @@
+# Optional WSLg bind. Include this file only inside a WSLg distro where
+# /mnt/wslg exists; create_host_path:false prevents Compose making a fake path.
+services:
+  ros2_dev:
+    volumes:
+      - type: bind
+        source: /mnt/wslg
+        target: /mnt/wslg
+        read_only: true
+        bind:
+          create_host_path: false

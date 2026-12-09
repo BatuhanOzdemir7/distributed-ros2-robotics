@@ -12,6 +12,10 @@ log/
 **/.git
 **/.git/**
 
+# Local environment overrides; keep the checked-in example
+.env
+**/.env
+
 # Large experiment outputs
 experiments/results/
 experiments/results/**

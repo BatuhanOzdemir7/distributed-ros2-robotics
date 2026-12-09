@@ -29,12 +29,23 @@ To run the Python package smoke tests:
 
 ## Docker
 
-Build the team image from the repository root, then mount the checkout as the workspace:
+.env.example holds the shared ROS defaults. The commands below pass it to Compose with --env-file; copy it to .env and change that argument to .env for per-machine overrides.
 
-    docker build -f docker/Dockerfile -t distributed-ros2-robotics:jazzy-base .
-    docker run --rm -it -v "$PWD:/ros2_ws" distributed-ros2-robotics:jazzy-base
+    docker compose --env-file .env.example -f docker/docker-compose.yml up --build
 
-The entrypoint sources ROS 2 Jazzy and the workspace install overlay when it exists. Pass -e RMW_IMPLEMENTATION=rmw_cyclonedds_cpp to select Cyclone DDS; the default is Fast DDS.
+The checkout's src, scripts, docs, and experiments folders are mounted under /ros2_ws. Build, install, and log use Docker named volumes. The entrypoint sources ROS 2 Jazzy and the workspace install overlay when it exists. The base service defaults to Mesa software rendering.
+
+For NVIDIA hardware, add the GPU override:
+
+    docker compose --env-file .env.example -f docker/docker-compose.yml -f docker/docker-compose.gpu.yml up --build
+
+On a WSLg distro with /mnt/wslg present, add the WSLg override:
+
+    docker compose --env-file .env.example -f docker/docker-compose.yml -f docker/docker-compose.wslg.yml up --build
+
+The NVIDIA override requests all NVIDIA devices and selects hardware rendering. Set RMW_IMPLEMENTATION=rmw_cyclonedds_cpp in .env.example to use Cyclone DDS; Fast DDS is the default.
+
+docker/docker-compose.distributed.template.yml is a T12 planning template for Robot/Safety, Localization, and Nav2 roles. Its bridge subnet is local to one Docker host and needs a separate cross-host DDS/network design for physical machines.
 
 Large experiment outputs, including bag and CSV files, are excluded from Git.
 

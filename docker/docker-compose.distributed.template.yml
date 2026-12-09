@@ -1,0 +1,45 @@
+# T12 planning template only.
+# A Docker bridge network is local to one Docker host; it does not connect
+# three physical machines. For cross-host DDS, coordinate host networking,
+# firewall rules, discovery, and DDS profiles separately before deployment.
+services:
+  machine1_robot_safety:
+    image: distributed-ros2:jazzy
+    profiles: ["machine1"]
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+    networks:
+      ros2_t12_plan:
+        ipv4_address: 172.30.10.11
+
+  machine2_localization:
+    image: distributed-ros2:jazzy
+    profiles: ["machine2"]
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+    networks:
+      ros2_t12_plan:
+        ipv4_address: 172.30.10.12
+
+  machine3_nav2:
+    image: distributed-ros2:jazzy
+    profiles: ["machine3"]
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+    networks:
+      ros2_t12_plan:
+        ipv4_address: 172.30.10.13
+
+networks:
+  ros2_t12_plan:
+    name: ros2_t12_plan
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24

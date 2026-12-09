@@ -21,6 +21,7 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+.env
 
 # Experiment outputs: keep only the directory marker in Git
 /experiments/results/*
