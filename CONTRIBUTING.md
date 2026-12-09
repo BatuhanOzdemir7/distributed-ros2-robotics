@@ -28,7 +28,7 @@ E5_loss5_qos_reliable_r01.mcap. Büyük rosbag ve CSV çıktıları Git'e eklenm
 | --- | --- |
 | K1 | robot_bringup, robot_metrics |
 | K2 | robot_sim, robot_perception |
-| K3 | robot_localization |
+| K3 | robot_localization_config (source path: src/robot_localization) |
 | K4 | robot_nav |
 | K5 | DDS ve middleware profilleri; docker/dds/ |
 | K6 | robot_safety |

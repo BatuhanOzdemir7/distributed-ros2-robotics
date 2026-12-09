@@ -4,7 +4,7 @@ A six-person ROS 2 Jazzy project for measuring timing behavior and testing fault
 
 ## System overview
 
-Simulation and perception feed localization and navigation. Safety supervision monitors the system and supports fault injection. Bringup combines nodes into centralized or distributed launches; metrics tools measure latency, resource use, and tracing events. robot_interfaces is the shared message contract.
+Simulation and perception feed localization and navigation. Safety supervision monitors the system and supports fault injection. Bringup combines nodes into centralized or distributed launches; metrics tools measure latency, resource use, and tracing events. robot_interfaces is the shared message contract. The project config package lives under src/robot_localization and is named robot_localization_config so it does not shadow the ROS localization runtime package.
 
 ## Host setup
 
@@ -21,6 +21,8 @@ The host needs Git, Docker, and Docker Compose. ROS 2 is installed in the projec
 3. Install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/), enable its WSL 2 backend, and turn on [WSL integration](https://docs.docker.com/desktop/features/wsl/) for that Ubuntu distribution.
 4. For NVIDIA acceleration, use a current Windows NVIDIA driver that supports WSL GPU passthrough. Verify nvidia-smi in the WSL shell. Docker Desktop GPU support requires the WSL 2 backend and a supported host driver; see the official [GPU setup guide](https://docs.docker.com/desktop/features/gpu).
 5. Clone the repository inside the WSL Linux filesystem, for example under ~/projects. Avoid /mnt/c for source checkouts to keep bind mounts responsive; see Docker's [WSL filesystem guidance](https://docs.docker.com/desktop/features/wsl/best-practices).
+
+For WSL 2 machines with an integrated GPU or no NVIDIA GPU, use the base Compose command without the GPU override; it uses software rendering.
 
 ### Native Linux
 
@@ -42,11 +44,20 @@ Start the development shell:
 
 The shell opens at /ros2_ws. The compose service bind-mounts src, scripts, docs, and experiments. Colcon build, install, and log output is stored in Docker named volumes.
 
+The project configuration package under src/robot_localization is named robot_localization_config so it cannot shadow the ROS robot_localization runtime. When upgrading an older checkout that used the previous package name, clear its generated colcon output once:
+
+    rm -rf build install log
+    docker compose --env-file .env -f docker/docker-compose.yml down -v
+
 On an NVIDIA machine, add the GPU override:
 
     docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.gpu.yml run --build --rm ros2_dev
 
 On WSLg, add docker/docker-compose.wslg.yml only if /mnt/wslg exists. The main compose mounts the X11 socket and sets DISPLAY and QT_X11_NO_MITSHM.
+
+Run the complete T01 host/container validation with one command:
+
+    docker compose --env-file .env -f docker/docker-compose.yml run --build --rm ros2_dev scripts/verify_t01.sh
 
 Inside the container, build and test:
 
@@ -70,7 +81,7 @@ ROS_DOMAIN_ID and ROS_AUTOMATIC_DISCOVERY_RANGE are also read from .env. Default
 | --- | --- | --- |
 | K1 | robot_bringup, robot_metrics | Launch integration, latency/resource metrics, tracing helpers |
 | K2 | robot_sim, robot_perception | Gazebo simulation, bridge, perception |
-| K3 | robot_localization | SLAM, localization, chrony configuration |
+| K3 | robot_localization_config (src/robot_localization) | SLAM, localization, chrony configuration |
 | K4 | robot_nav | Nav2, waypoint missions, executor experiments |
 | K5 | docker/dds/ and middleware integration | Fast DDS/Cyclone DDS profiles and distributed discovery |
 | K6 | robot_safety | Safety supervisor, watchdog, fault injection, Foxglove layout |
