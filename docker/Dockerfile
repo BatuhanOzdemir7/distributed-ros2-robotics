@@ -53,3 +53,6 @@ ENV CYCLONEDDS_URI=file:///ros2_ws/docker/dds/cyclonedds.xml
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["bash"]
+
+RUN echo "source /opt/ros/jazzy/setup.bash" >> /root/.bashrc && \
+    echo "[ -f /ros2_ws/install/setup.bash ] && source /ros2_ws/install/setup.bash" >> /root/.bashrc
